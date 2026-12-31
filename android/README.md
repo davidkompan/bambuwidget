@@ -8,7 +8,8 @@ export BW_KS_PASS='your keystore password'     # creates release.keystore on the
 ./build.sh                                     # → build/BambuWidget.apk
 ```
 
-Compiled against API 23 (minimum Android 6.0 / API 23), `targetSdkVersion` 34. Newer APIs (notification channels,
+Compiled against API 23 (minimum Android 6.0 / API 23), `targetSdkVersion` 33 (34 would require a
+`foregroundServiceType` for the Garmin watch service, which the API 23 platform cannot compile). Newer APIs (notification channels,
 custom notification styles) are called through reflection.
 
 `tools/gen_layouts.py` generates the themed widget / notification layouts (`res/layout*/{widget,row,col}_*.xml`)

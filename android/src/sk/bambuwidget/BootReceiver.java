@@ -7,8 +7,10 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) return;
         Updater.schedule(c);
         Notifier.update(c);
+        WatchService.apply(c);
     }
 }

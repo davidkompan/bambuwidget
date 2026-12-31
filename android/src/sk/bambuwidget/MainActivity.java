@@ -17,7 +17,10 @@ import android.widget.Switch;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -26,6 +29,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -76,6 +80,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        WatchService.apply(this);
         if (signingIn) return;
         if (!Store.signedIn(this)) showLogin(Store.accounts(this).isEmpty() ? null : "Your sign-in has expired. Please sign in again.");
         else showStatus();
@@ -345,6 +350,8 @@ public class MainActivity extends Activity {
         root.addView(box);
         fillPrinters(box);
 
+        watchSection();
+
         // ---- update frequency ----
         heading("Update frequency");
         text("Every update briefly connects to Bambu Cloud, reads the printers and disconnects. What costs battery "
@@ -498,6 +505,138 @@ public class MainActivity extends Activity {
                 changedAccounts();
             }
         });
+    }
+
+    // ---------- Garmin watch face ----------
+    /** Link of the watch face in the Connect IQ store; the install button is shown once it is filled in. */
+    private static final String WATCH_FACE_URL = "";
+
+    private void watchSection() {
+        heading("Garmin watch");
+        text("Shows up to " + Store.WATCH_MAX + " printers on the Bambu watch face. This does not change the widget or the "
+                + "notification. The watch reads the last update about every 5 minutes. Android shows a small permanent "
+                + "notification while this is on.", 13, muted, false);
+        Switch on = new Switch(this);
+        on.setText("Send printers to the watch");
+        on.setTextColor(fg);
+        on.setChecked(Store.watch(this));
+        root.addView(on);
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        root.addView(box);
+        fillWatch(box);
+        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setWatch(MainActivity.this, checked);
+                if (checked && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+                }
+                // Preselect the first printers the first time.
+                if (checked && Store.watchCount(MainActivity.this) == 0) {
+                    JSONArray ps = Store.shownPrinters(MainActivity.this);
+                    for (int i = 0; i < ps.length() && i < Store.WATCH_MAX; i++) {
+                        Store.setWatchShown(MainActivity.this, ps.optJSONObject(i).optString("serial"), true);
+                    }
+                }
+                WatchService.apply(MainActivity.this);
+                fillWatch(box);
+            }
+        });
+        if (WATCH_FACE_URL.length() > 0) {
+            button("Install watch face", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WATCH_FACE_URL)));
+                }
+            });
+        }
+    }
+
+    /** Style, and one row per printer: check box, name on the watch, up arrow. */
+    private void fillWatch(final LinearLayout box) {
+        box.removeAllViews();
+        if (!Store.watch(this)) return;
+        final String[] styles = { "A", "B" };
+        final String[] styleNames = { "Rings", "Edge ring" };
+        RadioGroup sg = new RadioGroup(this);
+        sg.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < styles.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(3000 + i);
+            rb.setText(styleNames[i]);
+            rb.setTextColor(fg);
+            sg.addView(rb);
+            if (styles[i].equals(Store.watchStyle(this))) rb.setChecked(true);
+        }
+        sg.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup g, int id) { Store.setWatchStyle(MainActivity.this, styles[id - 3000]); }
+        });
+        box.addView(sg);
+
+        final JSONArray all = Store.watchPrinters(this);
+        for (int i = 0; i < all.length(); i++) {
+            final JSONObject p = all.optJSONObject(i);
+            final String serial = p.optString("serial");
+            final int index = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            CheckBox cb = new CheckBox(this);
+            cb.setText(p.optString("name"));
+            cb.setTextColor(fg);
+            cb.setChecked(Store.watchShown(this, serial));
+            cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton b, boolean checked) {
+                    if (checked && Store.watchCount(MainActivity.this) >= Store.WATCH_MAX) {
+                        b.setChecked(false);
+                        Toast.makeText(MainActivity.this, "The watch shows at most " + Store.WATCH_MAX + " printers.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Store.setWatchShown(MainActivity.this, serial, checked);
+                }
+            });
+            row.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            EditText name = new EditText(this);
+            name.setSingleLine(true);
+            name.setTextColor(fg);
+            name.setTextSize(15);
+            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            name.setFilters(new InputFilter[] { new InputFilter.LengthFilter(Store.WATCH_NAME) });
+            name.setContentDescription("Name of " + p.optString("name") + " on the watch");
+            name.setText(Store.watchName(this, p));
+            name.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override
+                public void onTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override
+                public void afterTextChanged(Editable e) { Store.setWatchName(MainActivity.this, serial, e.toString()); }
+            });
+            row.addView(name, new LinearLayout.LayoutParams(dp(88), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(arrow("\u25B2", i > 0, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    List<String> order = new ArrayList<String>();
+                    for (int k = 0; k < all.length(); k++) order.add(all.optJSONObject(k).optString("serial"));
+                    order.add(index - 1, order.remove(index));
+                    Store.setWatchOrder(MainActivity.this, order);
+                    fillWatch(box);
+                }
+            }));
+            box.addView(row);
+        }
+        TextView info = new TextView(this);
+        long at = Store.watchReadAt(this);
+        info.setText("The name on the watch has at most " + Store.WATCH_NAME + " characters.\n"
+                + (at > 0 ? "Last read by the watch: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(at))
+                        : "The watch has not read the printers yet."));
+        info.setTextColor(muted);
+        info.setTextSize(13);
+        box.addView(info);
     }
 
     /** After removing accounts: reschedule, redraw the widget and notification, show the right screen. */

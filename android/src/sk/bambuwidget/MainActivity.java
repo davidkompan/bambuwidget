@@ -508,8 +508,8 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Garmin watch face ----------
-    /** Link of the watch face in the Connect IQ store; the install button is shown once it is filled in. */
-    private static final String WATCH_FACE_URL = "";
+    /** The watch face in the Connect IQ store (a beta: only its owner can install it). */
+    private static final String WATCH_FACE_URL = "https://apps.garmin.com/apps/fb9eccab-84c1-4cab-b6c4-19bf0121d501";
 
     private void watchSection() {
         heading("Garmin watch");

@@ -132,8 +132,10 @@ final class Fetcher {
         else if (active) { label = "Preparing"; color = BLUE; }
         else if (state.equals("FINISH")) { label = "Finished"; color = GREEN; percent = 100; }
         else { label = "Idle"; color = GREY; percent = 0; }
+        // A print stopped by an error keeps reporting the same remaining time, which would move its end further every minute.
+        if (error) remaining = -1;
         o.put("label", label).put("color", color).put("percent", Math.max(0, Math.min(100, percent))).put("remaining", remaining);
-        if (remaining >= 0) o.put("endsAt", System.currentTimeMillis() + remaining * 60000L);
+        if (remaining >= 0 && color.equals(BLUE)) o.put("endsAt", System.currentTimeMillis() + remaining * 60000L);
         boolean hasJob = active || state.equals("FINISH") || state.equals("FAILED");
         if (hasJob) {
             String file = f.optString("subtask_name", "").trim();

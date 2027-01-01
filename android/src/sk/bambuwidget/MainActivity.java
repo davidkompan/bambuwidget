@@ -17,15 +17,21 @@ import android.widget.Switch;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -76,6 +82,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        WatchService.apply(this);
         if (signingIn) return;
         if (!Store.signedIn(this)) showLogin(Store.accounts(this).isEmpty() ? null : "Your sign-in has expired. Please sign in again.");
         else showStatus();
@@ -227,22 +234,34 @@ public class MainActivity extends Activity {
         root.addView(error);
     }
 
+    private void guide(String title, String body) {
+        text(title, 15, fg, true).setPadding(0, dp(10), 0, 0);
+        text(body, 14, fg, false).setPadding(0, dp(2), 0, dp(4));
+    }
+
     private void showToken() {
         root.removeAllViews();
         signingIn = true;
         text("Sign in with a token", 20, fg, true);
-        text("Use this if you sign in to Bambu Lab with Google or Apple, or if the normal sign-in is blocked. "
-                + "The token is the key your browser receives after signing in at bambulab.com. "
-                + "It is easiest to get on a computer:", 14, muted, false);
-        text("1. On a computer, open Chrome or Edge and sign in at bambulab.com (top right, Log in).\n"
-                + "2. Press F12 to open the developer tools.\n"
-                + "3. Open the Application tab (in Firefox: Storage). If you do not see it, click the » arrow next to the tabs.\n"
-                + "4. In the left panel expand Cookies and click https://bambulab.com.\n"
-                + "5. Find the row named token. Click it and copy the whole value shown at the bottom (a long text, often starting with \"ey\").\n"
-                + "6. Send it to your phone in a way only you can read (for example a note or an email to yourself) and paste it below.",
-                14, fg, false);
+        text("Use this if you sign in to Bambu Lab with Google or Apple, if you do not want to type your password here, or if the "
+                + "normal sign-in is blocked. The token is the key your browser receives after you sign in to Bambu Lab. "
+                + "You need a computer for about two minutes.", 14, muted, false);
+        guide("1. Sign in on the computer", "Open bambulab.com or makerworld.com (both use the same account) in Chrome, Edge or Firefox and "
+                + "sign in the way you always do. Stay on that page.");
+        guide("2. Open the developer tools", "Press F12. On a laptop it can be Fn + F12, on a Mac Cmd + Option + I. A panel opens at the side or "
+                + "at the bottom of the window.");
+        guide("3. Find the cookies", "Chrome and Edge: click the Application tab at the top of the panel; if you do not see it, click the » arrow "
+                + "next to the tabs. Firefox: click the Storage tab. In the list on the left open Cookies and click the address of the page "
+                + "(https://bambulab.com or https://makerworld.com).");
+        guide("4. Copy the token", "In the table find the row whose name is exactly token (type token in the filter box above the table). "
+                + "Click the row, then select the whole value and copy it with Ctrl + C. It is one long text without spaces.");
+        guide("5. Bring it to the phone", "Use a way only you can read: an email to yourself, a private note that syncs, or a QR code. "
+                + "Copy it on the phone, paste it below and tap Use token. Then delete the message.");
+        guide("It does not work?", "No row named token: you are not signed in on that page, sign in and press F5. "
+                + "Token refused: the value was copied only partly, or you signed out in the browser since then; copy it again. "
+                + "Account from mainland China: use bambulab.cn and tick China account.");
         text("Keep the token private: anyone who has it can use your Bambu account until it expires (about 3 months). "
-                + "After that, repeat these steps.", 13, 0xFFE6A028, false);
+                + "It is stored only on this phone and sent only to Bambu Lab. When it expires, the app asks for a new one.", 13, 0xFFE6A028, false);
         final EditText token = field("Paste the token here", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         final CheckBox china = new CheckBox(this);
         china.setText("China account (bambulab.cn)");
@@ -344,6 +363,8 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         root.addView(box);
         fillPrinters(box);
+
+        watchSection();
 
         // ---- update frequency ----
         heading("Update frequency");
@@ -498,6 +519,208 @@ public class MainActivity extends Activity {
                 changedAccounts();
             }
         });
+    }
+
+    // ---------- Garmin watch face ----------
+    /** Link of the watch face in the Connect IQ store; the install button is shown once it is filled in. */
+    private static final String WATCH_FACE_URL = "";
+
+    private static final String[] STYLES = { "A", "B", "C", "D", "E" };
+    private static final String[] STYLE_NAMES = {
+            "A: Rings (up to 8 printers)", "B: Edge ring (up to 8)", "C: Stacked time (up to 6)", "D: List (up to 6)", "E: Next print (up to 8)" };
+    /** The watch face drawn by its own code, see garmin/tools/gen_preview.py. */
+    private WebView preview;
+    private boolean previewLow;
+
+    private void watchSection() {
+        heading("Garmin watch");
+        text("Shows up to " + Store.WATCH_MAX + " printers on the watch face. This does not change the widget or the "
+                + "notification. The watch reads the last update about every 5 minutes. Android shows a small permanent "
+                + "notification while this is on.", 13, muted, false);
+        Switch on = new Switch(this);
+        on.setText("Send printers to the watch");
+        on.setTextColor(fg);
+        on.setChecked(Store.watch(this));
+        root.addView(on);
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        root.addView(box);
+        fillWatch(box);
+        on.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                Store.setWatch(MainActivity.this, checked);
+                if (checked && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+                }
+                // Preselect the first printers the first time.
+                if (checked && Store.watchCount(MainActivity.this) == 0) {
+                    JSONArray ps = Store.shownPrinters(MainActivity.this);
+                    for (int i = 0; i < ps.length() && i < Store.WATCH_MAX; i++) {
+                        Store.setWatchShown(MainActivity.this, ps.optJSONObject(i).optString("serial"), true);
+                    }
+                }
+                WatchService.apply(MainActivity.this);
+                fillWatch(box);
+            }
+        });
+        if (WATCH_FACE_URL.length() > 0) {
+            button("Install watch face", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) { open(WATCH_FACE_URL); }
+            });
+        }
+    }
+
+    private void open(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Toast.makeText(this, "No app can open " + url, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void updatePreview() {
+        if (preview != null) preview.evaluateJavascript("show(" + WatchService.payload(this) + "," + previewLow + ")", null);
+    }
+
+    private void removePreview() {
+        if (preview == null) return;
+        if (preview.getParent() != null) ((ViewGroup) preview.getParent()).removeView(preview);
+        preview.destroy();
+        preview = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        removePreview();
+        super.onDestroy();
+    }
+
+    private void addPreview(LinearLayout box) {
+        removePreview();
+        try {
+            preview = new WebView(this);
+        } catch (Exception e) {
+            return; // No WebView on this phone: everything else works without the preview.
+        }
+        preview.setBackgroundColor(Color.TRANSPARENT);
+        preview.setVerticalScrollBarEnabled(false);
+        preview.setHorizontalScrollBarEnabled(false);
+        preview.getSettings().setJavaScriptEnabled(true);
+        preview.getSettings().setBlockNetworkLoads(true);
+        preview.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) { updatePreview(); }
+        });
+        preview.setContentDescription("Preview of the watch face");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(260));
+        lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(12);
+        box.addView(preview, lp);
+        preview.loadUrl("file:///android_asset/watch/index.html");
+    }
+
+    /** Preview, style, and one row per printer: check box, name on the watch, up arrow. */
+    private void fillWatch(final LinearLayout box) {
+        removePreview();
+        box.removeAllViews();
+        if (!Store.watch(this)) return;
+        addPreview(box);
+        CheckBox low = new CheckBox(this);
+        low.setText("Preview the always-on display");
+        low.setTextColor(muted);
+        low.setChecked(previewLow);
+        low.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) { previewLow = checked; updatePreview(); }
+        });
+        box.addView(low);
+
+        RadioGroup sg = new RadioGroup(this);
+        for (int i = 0; i < STYLES.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(3000 + i);
+            rb.setText(STYLE_NAMES[i]);
+            rb.setTextColor(fg);
+            sg.addView(rb);
+            if (STYLES[i].equals(Store.watchStyle(this))) rb.setChecked(true);
+        }
+        sg.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup g, int id) {
+                Store.setWatchStyle(MainActivity.this, STYLES[id - 3000]);
+                updatePreview();
+            }
+        });
+        box.addView(sg);
+
+        final JSONArray all = Store.watchPrinters(this);
+        for (int i = 0; i < all.length(); i++) {
+            final JSONObject p = all.optJSONObject(i);
+            final String serial = p.optString("serial");
+            final int index = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            CheckBox cb = new CheckBox(this);
+            cb.setText(p.optString("name"));
+            cb.setTextColor(fg);
+            cb.setChecked(Store.watchShown(this, serial));
+            cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton b, boolean checked) {
+                    if (checked && Store.watchCount(MainActivity.this) >= Store.WATCH_MAX) {
+                        b.setChecked(false);
+                        Toast.makeText(MainActivity.this, "The watch shows at most " + Store.WATCH_MAX + " printers.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Store.setWatchShown(MainActivity.this, serial, checked);
+                    updatePreview();
+                }
+            });
+            row.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            EditText name = new EditText(this);
+            name.setSingleLine(true);
+            name.setTextColor(fg);
+            name.setTextSize(15);
+            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            name.setFilters(new InputFilter[] { new InputFilter.LengthFilter(Store.WATCH_NAME) });
+            name.setContentDescription("Name of " + p.optString("name") + " on the watch");
+            name.setText(Store.watchName(this, p));
+            name.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override
+                public void onTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override
+                public void afterTextChanged(Editable e) {
+                    Store.setWatchName(MainActivity.this, serial, e.toString());
+                    updatePreview();
+                }
+            });
+            row.addView(name, new LinearLayout.LayoutParams(dp(88), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(arrow("\u25B2", i > 0, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    List<String> order = new ArrayList<String>();
+                    for (int k = 0; k < all.length(); k++) order.add(all.optJSONObject(k).optString("serial"));
+                    order.add(index - 1, order.remove(index));
+                    Store.setWatchOrder(MainActivity.this, order);
+                    fillWatch(box);
+                }
+            }));
+            box.addView(row);
+        }
+        TextView info = new TextView(this);
+        long at = Store.watchReadAt(this);
+        info.setText("The name on the watch has at most " + Store.WATCH_NAME + " characters. When more printers are ticked than the style shows, the first ones are used.\n"
+                + (at > 0 ? "Last read by the watch: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(at))
+                        : "The watch has not read the printers yet."));
+        info.setTextColor(muted);
+        info.setTextSize(13);
+        box.addView(info);
     }
 
     /** After removing accounts: reschedule, redraw the widget and notification, show the right screen. */

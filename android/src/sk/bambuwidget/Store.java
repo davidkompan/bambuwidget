@@ -124,9 +124,11 @@ final class Store {
     }
 
     /** All fetched printers, in the user's order (printers not ordered yet come last). */
-    static JSONArray printers(Context c) {
+    static JSONArray printers(Context c) { return ordered(c, "order"); }
+
+    private static JSONArray ordered(Context c, String key) {
         JSONArray ps = printersRaw(c);
-        List<String> order = strings(c, "order");
+        List<String> order = strings(c, key);
         List<JSONObject> list = new ArrayList<JSONObject>();
         for (int i = 0; i < ps.length(); i++) if (ps.optJSONObject(i) != null) list.add(ps.optJSONObject(i));
         JSONArray out = new JSONArray();
@@ -193,6 +195,55 @@ final class Store {
     static String theme(Context c) { return prefs(c).getString("theme", "system"); }
 
     static void setTheme(Context c, String t) { prefs(c).edit().putString("theme", t).apply(); }
+
+    // ---------- Garmin watch face ----------
+    static final int WATCH_MAX = 8;
+    static final int WATCH_NAME = 5;
+
+    static boolean watch(Context c) { return prefs(c).getBoolean("watch", false); }
+
+    static void setWatch(Context c, boolean on) { prefs(c).edit().putBoolean("watch", on).apply(); }
+
+    /** "A" to "E", see MainActivity.STYLES and garmin/source/BambuFaceView.mc. */
+    static String watchStyle(Context c) { return prefs(c).getString("watchStyle", "A"); }
+
+    static void setWatchStyle(Context c, String s) { prefs(c).edit().putString("watchStyle", s).apply(); }
+
+    /** All printers in the order used on the watch (independent of the widget order). */
+    static JSONArray watchPrinters(Context c) { return ordered(c, "watchOrder"); }
+
+    static void setWatchOrder(Context c, List<String> serials) { putStrings(c, "watchOrder", serials); }
+
+    static boolean watchShown(Context c, String serial) { return strings(c, "watchShown").contains(serial); }
+
+    /** Number of ticked printers that still exist. */
+    static int watchCount(Context c) {
+        JSONArray ps = printersRaw(c);
+        int n = 0;
+        for (int i = 0; i < ps.length(); i++) if (ps.optJSONObject(i) != null && watchShown(c, ps.optJSONObject(i).optString("serial"))) n++;
+        return n;
+    }
+
+    static void setWatchShown(Context c, String serial, boolean on) {
+        Set<String> s = new HashSet<String>(strings(c, "watchShown"));
+        if (on) s.add(serial); else s.remove(serial);
+        putStrings(c, "watchShown", s);
+    }
+
+    /** Short name on the watch; without one the start of the printer's name. */
+    static String watchName(Context c, JSONObject p) {
+        String n = prefs(c).getString("watchName:" + p.optString("serial"), "").trim();
+        if (n.length() == 0) n = p.optString("name").trim();
+        return n.length() > WATCH_NAME ? n.substring(0, WATCH_NAME).trim() : n;
+    }
+
+    static void setWatchName(Context c, String serial, String name) {
+        prefs(c).edit().putString("watchName:" + serial, name).apply();
+    }
+
+    static long watchReadAt(Context c) { return prefs(c).getLong("watchReadAt", 0); }
+
+    static void setWatchReadAt(Context c, long t) { prefs(c).edit().putLong("watchReadAt", t).apply(); }
 
     /** Sign out of all accounts: forget them and the statuses, keep the user's settings. */
     static void signOut(Context c) {

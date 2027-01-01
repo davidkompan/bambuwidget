@@ -786,7 +786,7 @@ public class MainActivity extends Activity {
             name.setSingleLine(true);
             name.setTextColor(fg);
             name.setTextSize(15);
-            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             name.setFilters(new InputFilter[] { new InputFilter.LengthFilter(Store.WATCH_NAME) });
             name.setContentDescription("Name of " + p.optString("name") + " on the watch");
             name.setText(Store.watchName(this, p));

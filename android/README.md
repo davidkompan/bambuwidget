@@ -15,7 +15,8 @@ custom notification styles) are called through reflection.
 `tools/gen_layouts.py` generates the themed widget / notification layouts (`res/layout*/{widget,row,col}_*.xml`)
 and progress bar drawables; run it after editing the templates.
 
-`assets/previews` holds sample pictures of the Garmin watch face: style and number of printers, `low` is the always-on display.
+The live preview of the watch face in the released APK is added when the release is built, it is not part of this repository or its
+license. Without it the app shows the pictures in `assets/previews`. The folder holds sample pictures of the Garmin watch face: style and number of printers, `low` is the always-on display.
 
 **Signing key.** Keep `release.keystore` and its password private and backed up. They are not part of the repository
 (see `.gitignore`). Android installs an update over an existing app only if both are signed with the same key.

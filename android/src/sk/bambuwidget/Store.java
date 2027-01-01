@@ -198,7 +198,8 @@ final class Store {
 
     // ---------- Garmin watch face ----------
     static final int WATCH_MAX = 8;
-    static final int WATCH_NAME = 5;
+    /** Only keeps the answer to the watch small; a name that does not fit moves on the watch. */
+    static final int WATCH_NAME = 32;
 
     static boolean watch(Context c) { return prefs(c).getBoolean("watch", false); }
 
@@ -230,7 +231,7 @@ final class Store {
         putStrings(c, "watchShown", s);
     }
 
-    /** Short name on the watch; without one the start of the printer's name. */
+    /** Name on the watch; without one the printer's own name. */
     static String watchName(Context c, JSONObject p) {
         String n = prefs(c).getString("watchName:" + p.optString("serial"), "").trim();
         if (n.length() == 0) n = p.optString("name").trim();

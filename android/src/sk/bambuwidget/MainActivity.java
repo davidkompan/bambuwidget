@@ -24,6 +24,9 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ValueCallback;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -34,6 +37,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -530,8 +534,12 @@ public class MainActivity extends Activity {
     private static final String[] STYLES = { "A", "B", "C", "D", "E" };
     private static final String[] STYLE_NAMES = {
             "A: Rings (up to 8 printers)", "B: Edge ring (up to 8)", "C: Stacked time (up to 6)", "D: List (up to 6)", "E: Next print (up to 8)" };
-    /** A sample picture of the chosen style with as many printers as are ticked. */
-    private ImageView preview;
+    /** The watch face drawn live. The official build adds it in assets/watch; without it a sample picture is shown. */
+    private WebView live;
+    private ImageView sample;
+    private int waits;
+    /** Says which names are too long for the chosen style. */
+    private TextView nameHint;
     private boolean previewLow;
 
     private void watchSection() {
@@ -584,35 +592,128 @@ public class MainActivity extends Activity {
     }
 
     private void updatePreview() {
-        if (preview == null) return;
+        if (live != null) {
+            live.evaluateJavascript("window.show && show(" + WatchService.payload(this) + "," + previewLow + ")", null);
+            live.removeCallbacks(checkNames);
+            live.postDelayed(checkNames, 400);
+        }
+        if (sample == null) return;
         String style = Store.watchStyle(this);
         int count = Math.min(Store.watchCount(this), style.equals("C") || style.equals("D") ? 6 : Store.WATCH_MAX);
         String name = (previewLow ? (style.equals("B") ? "lowB" : "low") : style) + count;
         try {
             InputStream in = getAssets().open("previews/" + name + ".webp");
             try {
-                preview.setImageBitmap(BitmapFactory.decodeStream(in));
+                sample.setImageBitmap(BitmapFactory.decodeStream(in));
             } finally {
                 in.close();
             }
         } catch (IOException e) {
-            preview.setImageDrawable(null);
+            sample.setImageDrawable(null);
+        }
+    }
+
+    /** Asks the preview which names do not fit, so the answer is right for every style and number of printers. */
+    private final Runnable checkNames = new Runnable() {
+        @Override
+        public void run() {
+            if (live == null || previewLow) return;
+            live.evaluateJavascript("window.longNames ? longNames() : null", new ValueCallback<String>() {
+                @Override
+                public void onReceiveValue(String value) {
+                    if (live == null || nameHint == null) return;
+                    try {
+                        JSONArray names = new JSONArray(value);
+                        waits = 0;
+                        StringBuilder list = new StringBuilder();
+                        for (int i = 0; i < names.length(); i++) list.append(i > 0 ? ", " : "").append(names.getString(i));
+                        nameHint.setText(names.length() == 0 ? "All names fit in this style."
+                                : "Too long for this style: " + list + ". The watch moves the text letter by letter, like an LED sign. "
+                                        + "For a name you can read at a glance, make it shorter, tick fewer printers or choose another style.");
+                        nameHint.setTextColor(names.length() == 0 ? muted : 0xFFE6A028);
+                    } catch (JSONException e) {
+                        live.removeCallbacks(checkNames); // Still loading, or this phone's WebView is too old.
+                        if (++waits < 15) live.postDelayed(checkNames, 400); else showSample();
+                    }
+                }
+            });
+        }
+    };
+
+    /** Puts the sample picture in the place of the live preview. */
+    private void showSample() {
+        ViewGroup box = (ViewGroup) live.getParent();
+        int at = box.indexOfChild(live);
+        ViewGroup.LayoutParams lp = live.getLayoutParams();
+        box.removeView(live);
+        live.destroy();
+        live = null;
+        sample = new ImageView(this);
+        sample.setContentDescription("Sample of the watch face");
+        box.addView(sample, at, lp);
+        updatePreview();
+    }
+
+    private void removePreview() {
+        sample = null;
+        nameHint = null;
+        if (live == null) return;
+        live.removeCallbacks(checkNames);
+        if (live.getParent() != null) ((ViewGroup) live.getParent()).removeView(live);
+        live.destroy();
+        live = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        removePreview();
+        super.onDestroy();
+    }
+
+    private boolean hasLivePreview() {
+        try {
+            getAssets().open("watch/index.html").close();
+            return true;
+        } catch (IOException e) {
+            return false;
         }
     }
 
     private void addPreview(LinearLayout box) {
-        preview = new ImageView(this);
-        preview.setContentDescription("Sample of the watch face");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(260));
         lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
         lp.topMargin = dp(12);
-        box.addView(preview, lp);
-        updatePreview();
+        waits = 0;
+        if (hasLivePreview()) {
+            try {
+                live = new WebView(this);
+            } catch (Exception e) {
+                live = null; // No WebView on this phone.
+            }
+        }
+        if (live == null) {
+            sample = new ImageView(this);
+            sample.setContentDescription("Sample of the watch face");
+            box.addView(sample, lp);
+            return;
+        }
+        live.setBackgroundColor(Color.TRANSPARENT);
+        live.setVerticalScrollBarEnabled(false);
+        live.setHorizontalScrollBarEnabled(false);
+        live.getSettings().setJavaScriptEnabled(true);
+        live.getSettings().setBlockNetworkLoads(true);
+        live.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) { updatePreview(); }
+        });
+        live.setContentDescription("Live preview of the watch face");
+        box.addView(live, lp);
+        live.loadUrl("file:///android_asset/watch/index.html");
     }
 
     /** Preview, style, and one row per printer: check box, name on the watch, up arrow. */
     private void fillWatch(final LinearLayout box) {
-        preview = null;
+        removePreview();
         box.removeAllViews();
         if (!Store.watch(this)) return;
         addPreview(box);
@@ -643,6 +744,18 @@ public class MainActivity extends Activity {
             }
         });
         box.addView(sg);
+
+        TextView head = new TextView(this);
+        head.setText("Printers and their names on the watch");
+        head.setTextColor(fg);
+        head.setTextSize(15);
+        head.setPadding(0, dp(12), 0, 0);
+        box.addView(head);
+        nameHint = new TextView(this);
+        nameHint.setTextColor(muted);
+        nameHint.setTextSize(13);
+        nameHint.setText("Short names are the easiest to read. A name that does not fit moves letter by letter, like an LED sign.");
+        box.addView(nameHint);
 
         final JSONArray all = Store.watchPrinters(this);
         for (int i = 0; i < all.length(); i++) {
@@ -688,7 +801,7 @@ public class MainActivity extends Activity {
                     updatePreview();
                 }
             });
-            row.addView(name, new LinearLayout.LayoutParams(dp(88), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             row.addView(arrow("\u25B2", i > 0, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -703,12 +816,13 @@ public class MainActivity extends Activity {
         }
         TextView info = new TextView(this);
         long at = Store.watchReadAt(this);
-        info.setText("The name on the watch has at most " + Store.WATCH_NAME + " characters. When more printers are ticked than the style shows, the first ones are used.\n"
+        info.setText("When more printers are ticked than the style shows, the first ones are used.\n"
                 + (at > 0 ? "Last read by the watch: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(at))
                         : "The watch has not read the printers yet."));
         info.setTextColor(muted);
         info.setTextSize(13);
         box.addView(info);
+        updatePreview();
     }
 
     /** After removing accounts: reschedule, redraw the widget and notification, show the right screen. */

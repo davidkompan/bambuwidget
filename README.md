@@ -13,7 +13,8 @@ have to be on the same network as your phone. Read only, no ads, no servers of o
 ![Five styles of the watch face](docs/images/garmin-styles.png)
 
 Time, date, steps, battery and the progress of up to 8 printers, in five styles.
-The printers, their short names, their order and the style are chosen in the Android app, with a sample picture of each.
+The printers, their short names, their order and the style are chosen in the Android app, with a live preview. Names can have any length;
+a name that does not fit moves letter by letter, like an LED sign.
 
 Works on Garmin watches with Connect IQ 5 or newer, 72 models:
 

@@ -8,7 +8,7 @@ have to be on the same network as your phone. Read only, no ads, no servers of o
 
 ![Android widget](docs/images/android-widget.png)
 
-## Garmin watch face
+## Print Rings, the Garmin watch face
 
 ![Five styles of the watch face](docs/images/garmin-styles.png)
 

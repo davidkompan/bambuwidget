@@ -22,6 +22,5 @@ and progress bar drawables; run it after editing the templates.
 
 ## Releases
 
-Raise `versionCode` and `versionName` in `AndroidManifest.xml`, add `docs/release-notes/v<versionName>.md` and create the tag
-`v<versionName>`. `.github/workflows/release.yml` then builds the APK, signs it with the repository secrets
-`ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`) and `ANDROID_KEYSTORE_PASSWORD`, and publishes the release.
+The signing key is not stored in this repository, so the released APK is built and signed outside of it and attached to the release
+by hand. Raise `versionCode` and `versionName` in `AndroidManifest.xml` and add `docs/release-notes/v<versionName>.md` first.

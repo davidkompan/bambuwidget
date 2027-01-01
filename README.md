@@ -12,8 +12,17 @@ have to be on the same network as your phone. Read only, no ads, no servers of o
 
 ![Five styles of the watch face](docs/images/garmin-styles.png)
 
-Time, date, steps, battery and the progress of up to 8 printers, in five styles. Made for the Forerunner 170 and 170 Music.
+Time, date, steps, battery and the progress of up to 8 printers, in five styles.
 The printers, their short names, their order and the style are chosen in the Android app, with a live preview.
+
+Works on Garmin watches with Connect IQ 5 or newer, 72 models:
+
+* **Forerunner** 70, 165, 170, 255, 265, 570, 955, 965, 970
+* **fēnix** 7, 8, 9 and E in all sizes, **epix** (Gen 2) and Pro, **Enduro** 3 and 4, **MARQ** (Gen 2, Gen 3)
+* **Venu** 2, 3, 4, X1 and Sq 2, **vívoactive** 5 and 6, **Instinct** 3 AMOLED
+* **Approach** S50, S70, S72, **Descent** G2 and Mk3, **D2** Air X10, Mach 1 and Mach 2
+
+Older watches (fēnix 6, Forerunner 245 and 945, Venu 1, Instinct 2 and similar) lack the graphics functions it needs.
 
 1. Install the Android app and sign in (see below).
 2. In the section **Garmin watch** turn on *Send printers to the watch*, tick the printers and pick a style.

@@ -14,6 +14,7 @@ import android.widget.CompoundButton;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Switch;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -23,11 +24,10 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,6 +36,8 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -528,8 +530,8 @@ public class MainActivity extends Activity {
     private static final String[] STYLES = { "A", "B", "C", "D", "E" };
     private static final String[] STYLE_NAMES = {
             "A: Rings (up to 8 printers)", "B: Edge ring (up to 8)", "C: Stacked time (up to 6)", "D: List (up to 6)", "E: Next print (up to 8)" };
-    /** The watch face drawn by its own code, see garmin/tools/gen_preview.py. */
-    private WebView preview;
+    /** A sample picture of the chosen style with as many printers as are ticked. */
+    private ImageView preview;
     private boolean previewLow;
 
     private void watchSection() {
@@ -582,54 +584,40 @@ public class MainActivity extends Activity {
     }
 
     private void updatePreview() {
-        if (preview != null) preview.evaluateJavascript("show(" + WatchService.payload(this) + "," + previewLow + ")", null);
-    }
-
-    private void removePreview() {
         if (preview == null) return;
-        if (preview.getParent() != null) ((ViewGroup) preview.getParent()).removeView(preview);
-        preview.destroy();
-        preview = null;
-    }
-
-    @Override
-    protected void onDestroy() {
-        removePreview();
-        super.onDestroy();
+        String style = Store.watchStyle(this);
+        int count = Math.min(Store.watchCount(this), style.equals("C") || style.equals("D") ? 6 : Store.WATCH_MAX);
+        String name = (previewLow ? (style.equals("B") ? "lowB" : "low") : style) + count;
+        try {
+            InputStream in = getAssets().open("previews/" + name + ".webp");
+            try {
+                preview.setImageBitmap(BitmapFactory.decodeStream(in));
+            } finally {
+                in.close();
+            }
+        } catch (IOException e) {
+            preview.setImageDrawable(null);
+        }
     }
 
     private void addPreview(LinearLayout box) {
-        removePreview();
-        try {
-            preview = new WebView(this);
-        } catch (Exception e) {
-            return; // No WebView on this phone: everything else works without the preview.
-        }
-        preview.setBackgroundColor(Color.TRANSPARENT);
-        preview.setVerticalScrollBarEnabled(false);
-        preview.setHorizontalScrollBarEnabled(false);
-        preview.getSettings().setJavaScriptEnabled(true);
-        preview.getSettings().setBlockNetworkLoads(true);
-        preview.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView v, String url) { updatePreview(); }
-        });
-        preview.setContentDescription("Preview of the watch face");
+        preview = new ImageView(this);
+        preview.setContentDescription("Sample of the watch face");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(260), dp(260));
         lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
         lp.topMargin = dp(12);
         box.addView(preview, lp);
-        preview.loadUrl("file:///android_asset/watch/index.html");
+        updatePreview();
     }
 
     /** Preview, style, and one row per printer: check box, name on the watch, up arrow. */
     private void fillWatch(final LinearLayout box) {
-        removePreview();
+        preview = null;
         box.removeAllViews();
         if (!Store.watch(this)) return;
         addPreview(box);
         CheckBox low = new CheckBox(this);
-        low.setText("Preview the always-on display");
+        low.setText("Show the always-on display");
         low.setTextColor(muted);
         low.setChecked(previewLow);
         low.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {

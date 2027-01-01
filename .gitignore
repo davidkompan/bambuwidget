@@ -9,12 +9,5 @@ android/build/
 *.p12
 .env
 
-# Garmin watch face
-garmin/bin/
-garmin/gen/
-*.der
-*.iq
-*.prg
-
 # Private notes
 HANDOFF.md

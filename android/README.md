@@ -15,16 +15,13 @@ custom notification styles) are called through reflection.
 `tools/gen_layouts.py` generates the themed widget / notification layouts (`res/layout*/{widget,row,col}_*.xml`)
 and progress bar drawables; run it after editing the templates.
 
-`assets/watch` is the live preview of the Garmin watch face. It is generated from the watch face's own code: run
-`python3 ../garmin/tools/gen_preview.py` after every change in `garmin/`.
+`assets/previews` holds sample pictures of the Garmin watch face: style and number of printers, `low` is the always-on display.
 
 **Signing key.** Keep `release.keystore` and its password private and backed up. They are not part of the repository
 (see `.gitignore`). Android installs an update over an existing app only if both are signed with the same key.
 
 ## Releases
 
-`.github/workflows/release.yml` publishes a GitHub release with `BambuWidget-android.apk`. Raise `versionCode` and
-`versionName` in `AndroidManifest.xml` and add `docs/release-notes/v<versionName>.md`; pushing that file (or a `v*` tag)
-runs the workflow. It signs the APK with the
-repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`) and `ANDROID_KEYSTORE_PASSWORD`, and stops
-if they are missing.
+Raise `versionCode` and `versionName` in `AndroidManifest.xml`, add `docs/release-notes/v<versionName>.md` and create the tag
+`v<versionName>`. `.github/workflows/release.yml` then builds the APK, signs it with the repository secrets
+`ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`) and `ANDROID_KEYSTORE_PASSWORD`, and publishes the release.

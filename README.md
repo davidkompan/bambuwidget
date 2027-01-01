@@ -13,7 +13,7 @@ have to be on the same network as your phone. Read only, no ads, no servers of o
 ![Five styles of the watch face](docs/images/garmin-styles.png)
 
 Time, date, steps, battery and the progress of up to 8 printers, in five styles.
-The printers, their short names, their order and the style are chosen in the Android app, with a live preview.
+The printers, their short names, their order and the style are chosen in the Android app, with a sample picture of each.
 
 Works on Garmin watches with Connect IQ 5 or newer, 72 models:
 
@@ -27,11 +27,13 @@ Older watches (fēnix 6, Forerunner 245 and 945, Venu 1, Instinct 2 and similar)
 1. Install the Android app and sign in (see below).
 2. In the section **Garmin watch** turn on *Send printers to the watch*, tick the printers and pick a style.
 3. Turn off battery optimization for Bambu Widget, otherwise Android may stop the connection to the watch.
-4. Install the watch face and choose it on the watch. **It is being tested and is not in the Connect IQ store yet**; until
-   then it can be [built from the source](garmin/README.md).
+4. Install the watch face and choose it on the watch. **It is being tested and is not in the
+   Connect IQ store yet**; the link will be added here.
 
 The phone must be near and Garmin Connect must be running. The watch reads the printers about every 5 minutes, the app itself
 updates in the interval you choose. It works with Android only, not with an iPhone.
+
+The watch face is a separate app and is not part of this repository or its license.
 
 ## Android app
 
@@ -105,7 +107,6 @@ directly from the phone.
 | Folder | Contents |
 |---|---|
 | `android/` | Android app (Java, no Gradle), [build notes](android/README.md) |
-| `garmin/` | Watch face (Monkey C), [build notes](garmin/README.md) |
 | `windows/` | Older desktop widget, on hold, [details](windows/README.md) |
 | `docs/` | Images and release notes |
 

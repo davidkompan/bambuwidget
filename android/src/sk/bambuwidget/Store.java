@@ -204,7 +204,7 @@ final class Store {
 
     static void setWatch(Context c, boolean on) { prefs(c).edit().putBoolean("watch", on).apply(); }
 
-    /** "A" to "E", see MainActivity.STYLES and garmin/source/BambuFaceView.mc. */
+    /** "A" to "E", see MainActivity.STYLES. */
     static String watchStyle(Context c) { return prefs(c).getString("watchStyle", "A"); }
 
     static void setWatchStyle(Context c, String s) { prefs(c).edit().putString("watchStyle", s).apply(); }

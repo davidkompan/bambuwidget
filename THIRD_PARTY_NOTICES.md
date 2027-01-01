@@ -27,7 +27,7 @@ MIT License text:
 Bambu Lab, Bambu Studio, Bambu Handy and Bambu Connect are trademarks of Bambu Lab. This project is not affiliated
 with or endorsed by Bambu Lab.
 
-## Garmin watch face
+## Pictures of the watch face
 
-The digit images in `garmin/resources/drawables` are rendered from Roboto (Copyright The Roboto Project Authors) and
-Saira Semi Condensed (Copyright 2016 The Saira Project Authors), both under the SIL Open Font License 1.1.
+The pictures in `android/assets/previews` and `docs/images/garmin-styles.png` show text in Roboto (Copyright The Roboto Project
+Authors) and Saira Semi Condensed (Copyright 2016 The Saira Project Authors), both under the SIL Open Font License 1.1.

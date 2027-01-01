@@ -197,14 +197,14 @@ final class Store {
     static void setTheme(Context c, String t) { prefs(c).edit().putString("theme", t).apply(); }
 
     // ---------- Garmin watch face ----------
-    static final int WATCH_MAX = 5;
+    static final int WATCH_MAX = 8;
     static final int WATCH_NAME = 5;
 
     static boolean watch(Context c) { return prefs(c).getBoolean("watch", false); }
 
     static void setWatch(Context c, boolean on) { prefs(c).edit().putBoolean("watch", on).apply(); }
 
-    /** "A" = rings above the time, "B" = ring around the edge. */
+    /** "A" to "E", see MainActivity.STYLES and garmin/source/BambuFaceView.mc. */
     static String watchStyle(Context c) { return prefs(c).getString("watchStyle", "A"); }
 
     static void setWatchStyle(Context c, String s) { prefs(c).edit().putString("watchStyle", s).apply(); }
